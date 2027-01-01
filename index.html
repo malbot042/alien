@@ -487,6 +487,26 @@ function reachable(sx,sy){
   for(const j of[x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<w*h&&!seen[j]&&t[j]!==T.WALL){seen[j]=1;q.push(j);}}
  return seen;
 }
+// Une al resto del mapa cada zona cerrada con una puerta de 2 casillas por el muro mas fino; los huecos minimos se rellenan.
+function openPockets(sx,sy,R){
+ const w=world.w,h=world.h,t=world.t,inner=(x,y)=>x>0&&x<w-1&&y>1&&y<h-1;let seen=reachable(sx,sy);
+ for(let i=0;i<w*h;i++){
+  if(seen[i]||t[i]===T.WALL)continue;
+  const zone=[i],prev=new Int32Array(w*h).fill(-1);prev[i]=i;
+  for(let n=0;n<zone.length;n++)for(const d of[1,-1,w,-w]){const j=zone[n]+d;if(prev[j]<0&&t[j]!==T.WALL){prev[j]=j;zone.push(j);}}
+  if(zone.length<8){for(const j of zone)t[j]=T.WALL;continue;}
+  let front=zone,hits=[];
+  while(front.length&&!hits.length){const next=[];
+   for(const a of front)for(const d of[1,-1,w,-w]){const j=a+d;if(prev[j]>=0||!inner(j%w,j/w|0))continue;prev[j]=a;next.push(j);if(seen[j])hits.push(j);}
+   front=next;}
+  if(!hits.length)continue;
+  let j=hits[R()*hits.length|0];
+  while(prev[j]!==j){const a=prev[j],side=Math.abs(j-a)===1?w:1;
+   for(const k of[j,a,j+side,a+side])if(inner(k%w,k/w|0)&&t[k]===T.WALL)t[k]=T.EMPTY;
+   j=a;}
+  seen=reachable(sx,sy);
+ }
+}
 function genTop(seed){
  const R=mulberry(seed),w=Math.max(30,Math.ceil(W/TS)+4),h=Math.min(120+G.sector*12,220),wf=w/30;
  world=makeWorld(w,h);const t=world.t;
@@ -520,6 +540,7 @@ function genTop(seed){
  for(const[px,py]of[[5,12],[w-7,12],[5,18],[w-7,18],[(w>>1)-1,15]])for(let y=py;y<py+2;y++)for(let x=px;x<px+2;x++)S(x,y,T.WALL);
  world.arenaY=23*TS;
  for(let y=h-9;y<h-1;y++)for(let x=1;x<w-1;x++)S(x,y,T.EMPTY);
+ openPockets(kc[h-4],h-4,R);
  const reach=reachable(kc[h-4],h-4);
  const nn=Math.max(G.obj.type==='nests'?4:0,Math.min(Math.round((2+G.sector*0.8)*TH.nests),12));
  for(let i=0;i<nn;i++)for(let tries=0;tries<100;tries++){const x=2+R()*(w-4)|0,y=26+R()*(h-46)|0;const v=Gt(x,y);if((v!==T.EMPTY&&v!==T.CREEP)||!reach[y*w+x])continue;
