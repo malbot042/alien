@@ -76,7 +76,7 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 | P / Esc | Pausa |
 | M | Sonido |
 | N | Mostrar u ocultar el minimapa |
-| Z | Zoom de cámara: cerca, normal, lejos (por defecto) o muy lejos |
+| Z | Zoom de cámara: acerca un nivel en cada pulsación y, al llegar al tope, aleja (cerca, normal, lejos por defecto, muy lejos) |
 
 **Mando:**
 - Stick izquierdo o cruceta: moverse.
