@@ -6,6 +6,8 @@ Shooter retro con vista cenital en un único `index.html`, sin dependencias. Ere
 
 Se juega con teclado y ratón, con mando o en el móvil con controles táctiles. La pantalla imita un CRT plano: líneas de barrido, rejilla RGB, separación de colores, brillo difuso y ruido, sin curvatura.
 
+La vista se adapta al tamaño y la proporción de la ventana: en pantallas más anchas o más altas que 16:9 se ve más mapa.
+
 ## Ambientes
 Cada sector tiene su propio escenario, con mapa, obstáculos, peligros, clima, música y jefe distintos. **El orden de los ambientes se baraja en cada partida**, así que nunca se empieza en el mismo sitio. Cada ciclo recorre los seis sin repetir y luego vuelve a empezar, cada vez más difícil:
 
@@ -66,7 +68,7 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 |---|---|
 | WASD | Moverse |
 | Ratón + clic izquierdo | Apuntar y disparar |
-| Flechas | Apuntar y disparar sin ratón (útil con touchpad) |
+| Flechas | Apuntar y disparar sin ratón: marcan la dirección y la mira se ajusta sola al enemigo visible más cercano en esa zona (dos flechas a la vez, diagonal) |
 | Shift / Espacio | Esquiva (invulnerable un instante; sirve para cruzar suelo peligroso) |
 | Clic derecho / G | Granada |
 | 1–5, Q, rueda | Cambiar de arma |
