@@ -1014,7 +1014,7 @@ function crateTarget(dir,cone){
 function keyAim(dir,dt,tgt=keyTarget(dir)||crateTarget(dir,AIM_CONE)){
  const ox=P.x+P.w/2,oy=P.y+P.h/2;let want=dir;aimTgt=tgt;
  if(aimTgt){const e=aimTgt,ex=e.x+e.w/2-ox,ey=e.y+e.h/2-oy,t=P.weapon===1?0:Math.hypot(ex,ey)/430;want=Math.atan2(ey+e.vy*t,ex+e.vx*t);}
- const d=angDiff(want,G.kaim),m=AIM_TURN*dt;G.kaim+=clamp(d,-m,m);
+ const d=angDiff(want,G.kaim),m=AIM_TURN*dt;G.kaim+=aimSnap||Math.abs(d)>0.6?d:clamp(d,-m,m);
 }
 // Disparo sin apuntar: elige al enemigo que haya delante, segun hacia donde camina o mira el marine,
 // y no lo suelta mientras se mantenga el disparo, aunque el marine se mueva hacia otro lado.
@@ -1025,10 +1025,14 @@ function autoAim(dt){
  if(!autoTgt||autoTgt.crate||!canHit(autoTgt))autoTgt=keyTarget(dir,AUTO_CONE)||(autoTgt&&autoTgt.crate&&crateOpen(autoTgt.tx,autoTgt.ty)?autoTgt:crateTarget(dir,AUTO_CONE));
  keyAim(dir,dt,autoTgt);
 }
+// Al pulsar o cambiar de direccion la mira salta al momento, para que el primer disparo ya salga bien; luego sigue al blanco con suavidad.
+// El disparo espera ARROW_WAIT por si llega la segunda flecha de una diagonal.
+const ARROW_WAIT=0.035;let aimSnap=false,aimKey='',arrowT=0;
 function aimInput(dt){
  let ax=(K('arrowright')?1:0)-(K('arrowleft')?1:0),ay=(K('arrowdown')?1:0)-(K('arrowup')?1:0),fire=false;
  const padAim=pad&&pad.aimMag>0.35,auto=!ax&&!ay&&!TCH.fire&&!padAim&&(keys['j']||keys['enter']||(pad&&pad.fire));
- if(ax||ay||auto){if(aimMode==='mouse')G.kaim=P.aim;aimMode=pad&&pad.fire?'pad':'keys';fire=true;}
+ const ak=ax||ay?ax+','+ay:auto?'auto':'';aimSnap=ak!==aimKey;aimKey=ak;arrowT=ax||ay?arrowT+dt:0;
+ if(ax||ay||auto){if(aimMode==='mouse')G.kaim=P.aim;aimMode=pad&&pad.fire?'pad':'keys';P.aimHold=0.3;fire=auto||arrowT>=ARROW_WAIT;}
  if(ax||ay)keyAim(Math.atan2(ay,ax),dt);else if(auto)autoAim(dt);else aimTgt=null;
  if(!auto)autoTgt=null;
  if(TCH.fire){aimMode='touch';G.kaim=TCH.aim;fire=true;}
