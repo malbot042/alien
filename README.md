@@ -40,6 +40,17 @@ El sector 1 solo pide llegar a la extracción. En los demás toca uno de estos o
 
 Las **granadas** rebotan y destruyen cajas y nidos.
 
+## Habilidades
+Al acabar cada sector eliges **una de tres habilidades** al azar, que duran toda la partida: balas que rebotan o atraviesan, tiro crítico, balas incendiarias, esquiva que deja fuego, granadas de racimo, escudo, curación por bajas, imán de objetos y más. Algunas suben de nivel si las vuelves a elegir. En la pausa ves las que llevas.
+
+## Rachas
+Cada 5 bajas seguidas sube el multiplicador de puntos, hasta ×3, y también ganas más créditos. La racha se pierde si te golpean o si pasas 4 segundos sin abatir a nadie.
+
+## Avisos de peligro
+- Flechas rojas en el borde: enemigos activos que se acercan desde fuera de la pantalla.
+- Arco rojo alrededor del marine: de dónde vino el último golpe.
+- Franja roja en el suelo: por dónde va a embestir un bruto o un jefe.
+
 ## Armería entre sectores
 Los alienígenas abatidos y los sectores superados dan **créditos**. Al acabar cada sector puedes gastarlos en:
 - **Mejoras permanentes:** vida máxima, armadura, cargador ampliado, velocidad y mejora del fusil.
