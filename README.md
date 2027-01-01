@@ -68,9 +68,10 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 |---|---|
 | WASD | Moverse; si no estás apuntando, el marine gira hacia donde camina |
 | Ratón + clic izquierdo | Apuntar y disparar |
+| J o Enter | Disparar con puntería automática al enemigo que haya delante, según hacia dónde camina o mira el marine; sigue al mismo blanco mientras mantienes la tecla |
 | Flechas | Apuntar y disparar sin ratón: marcan la dirección y la mira se ajusta sola al enemigo visible más cercano en esa zona (dos flechas a la vez, diagonal) |
-| Shift / Espacio | Esquiva (invulnerable un instante; sirve para cruzar suelo peligroso) |
-| Clic derecho / G | Granada |
+| Shift | Esquiva (invulnerable un instante; sirve para cruzar suelo peligroso) |
+| Espacio, G, E o clic derecho | Granada: con ratón cae en el puntero; sin ratón busca sola el mejor grupo de enemigos a la vista |
 | 1–5, Q, rueda | Cambiar de arma |
 | R | Recargar |
 | P / Esc | Pausa |
@@ -82,7 +83,7 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 **Mando:**
 - Stick izquierdo o cruceta: moverse.
 - Stick derecho: apuntar.
-- RT/RB: disparar.
+- RT/RB: disparar; sin usar el stick derecho, apunta solo al enemigo que haya delante.
 - A: esquivar.
 - LT/Y: granada.
 - B/LB: cambiar de arma.
