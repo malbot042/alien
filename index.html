@@ -467,14 +467,35 @@ function loadLB(){try{const v=JSON.parse(localStorage.getItem('xenomarine_lb_'+D
 function saveLB(){try{localStorage.setItem('xenomarine_lb_'+DFi,JSON.stringify(G.lb));}catch(e){}}
 function loadHi(){G.lb=loadLB();let old=0;try{old=parseInt(localStorage.getItem('xenomarine_hi_'+DFi))||0;}catch(e){}G.hi=Math.max(old,G.lb[0]?G.lb[0].s:0);}
 const INI_CH='ABCDEFGHIJKLMNÑOPQRSTUVWXYZ0123456789-';
+// ---------- partida guardada (una por dificultad) ----------
+// Se guarda al empezar cada sector, desde el 2, y en cada eleccion o compra de la armeria. Al continuar se vuelve al principio del sector.
+const SAVE_P=['max','nades','lvl','weapon','magMax','spdMul','armor','blood'],saveKey=()=>'xenomarine_save_'+DFi;
+function saveRun(stage){
+ if(G.sector<2)return;
+ const p={has:P.has,ammo:P.ammo,up:P.up,pk:P.pk};for(const k of SAVE_P)p[k]=P[k];
+ G.save={v:1,stage,opts:stage==='perk'?G.perkOpts:[],sector:G.sector,section:G.section,score:G.score,cred:G.cred,kills:G.kills,comboMax:G.comboMax,runSeed:G.runSeed,tOrder:G.tOrder,P:p};
+ try{const t=JSON.stringify(G.save);G.save=JSON.parse(t);localStorage.setItem(saveKey(),t);}catch(e){}
+}
+function loadRun(){
+ G.save=null;
+ try{const d=JSON.parse(localStorage.getItem(saveKey())),n=Number.isFinite;
+  if(d&&d.v===1&&['sector','section','score','cred','kills','comboMax','runSeed'].every(k=>n(d[k]))&&d.sector>=2&&d.tOrder.every(i=>THEMES[i])&&d.opts.every(id=>PERKS[id])
+   &&SAVE_P.every(k=>n(d.P[k]))&&WPN[d.P.weapon]&&d.P.has.length===WPN.length&&d.P.ammo.length===WPN.length&&d.P.up&&Object.keys(d.P.pk).every(id=>PERKS[id]))G.save=d;}catch(e){}
+}
+function continueRun(){
+ if(!G.save){startGame();return;}
+ const d=JSON.parse(JSON.stringify(G.save));startGame(d);
+}
+const saveText=()=>{const d=G.save,n=Object.values(d.P.pk).reduce((a,b)=>a+b,0);return'CONTINUAR SECTOR '+d.sector+'  MK'+d.P.lvl+'  HABILIDADES '+n;};
 function endRun(){
  G.newHi=G.score>G.hi;if(G.newHi){G.hi=G.score;try{localStorage.setItem('xenomarine_hi_'+DFi,G.hi);}catch(e){}}
  G.lbHi=-1;G.deadT=0;
- if(G.score>0&&(G.lb.length<10||G.score>G.lb[G.lb.length-1].s)){let nm='AAA';try{nm=(localStorage.getItem('xenomarine_name')||'AAA').slice(0,3);}catch(e){}G.ini=nm.padEnd(3,'A').split('');G.iniPos=0;G.state='initials';}
+ if(G.score>0&&(G.lb.length<10||G.score>G.lb[G.lb.length-1].s)&&!G.lb.some(r=>r.id===G.runSeed&&r.s>=G.score)){let nm='AAA';try{nm=(localStorage.getItem('xenomarine_name')||'AAA').slice(0,3);}catch(e){}G.ini=nm.padEnd(3,'A').split('');G.iniPos=0;G.state='initials';}
  else G.state='dead';
 }
 function confirmIni(){const n=G.ini.join('');try{localStorage.setItem('xenomarine_name',n);}catch(e){}
- const r={n,s:G.score,sec:G.sector};G.lb.push(r);G.lb.sort((a,b)=>b.s-a.s);G.lb=G.lb.slice(0,10);G.lbHi=G.lb.indexOf(r);saveLB();G.state='dead';G.deadT=0.6;SFX.buy();}
+ const r={n,s:G.score,sec:G.sector,id:G.runSeed};G.lb=G.lb.filter(q=>q.id!==r.id);G.lb.push(r); // una partida continuada ocupa un solo puesto
+ G.lb.sort((a,b)=>b.s-a.s);G.lb=G.lb.slice(0,10);G.lbHi=G.lb.indexOf(r);saveLB();G.state='dead';G.deadT=0.6;SFX.buy();}
 function iniBoxes(){return[0,1,2].map(i=>({x:192-30+i*22,y:96}));}
 function updateInitials(){
  const mouse={x:vmx(),y:vmy()},W=384;
@@ -503,7 +524,7 @@ function drawLB(x,y,n,hl){
   text((i+1+'.').padStart(3,' '),x-70,yy,c);text(r.n,x-50,yy,c);text('S'+r.sec,x-14,yy,c);text(String(r.s).padStart(7,'0'),x+70,yy,c,1,'right');});
 }
 
-function setDiff(i){DFi=clamp(i,0,2);DF=DIFFS[DFi];loadHi();try{localStorage.setItem('xenomarine_diff',DFi);}catch(e){}}
+function setDiff(i){DFi=clamp(i,0,2);DF=DIFFS[DFi];loadHi();loadRun();try{localStorage.setItem('xenomarine_diff',DFi);}catch(e){}}
 loadHi();
 let world=null,P=null,flow=null,flowQ=null;
 let corpses=[],allies=[],terms=[],enemies=[],bullets=[],eproj=[],parts=[],pickups=[],nades=[],popups=[],flames=[],flashes=[],ghosts=[];
@@ -535,14 +556,14 @@ function reachable(sx,sy){
   for(const j of[x>0?i-1:-1,x<w-1?i+1:-1,i-w,i+w])if(j>=0&&j<w*h&&!seen[j]&&t[j]!==T.WALL){seen[j]=1;q.push(j);}}
  return seen;
 }
-// Une al resto del mapa cada zona cerrada con una puerta de 2 casillas por el muro mas fino; los huecos minimos se rellenan.
+// Une al resto del mapa cada zona cerrada con una puerta de 3 casillas por el muro mas fino; los huecos minimos se rellenan.
 function openPockets(sx,sy,R){
  const w=world.w,h=world.h,t=world.t,inner=(x,y)=>x>0&&x<w-1&&y>1&&y<h-1;let seen=reachable(sx,sy);
  for(let i=0;i<w*h;i++){
   if(seen[i]||t[i]===T.WALL)continue;
   const zone=[i],prev=new Int32Array(w*h).fill(-1);prev[i]=i;
   for(let n=0;n<zone.length;n++)for(const d of[1,-1,w,-w]){const j=zone[n]+d;if(prev[j]<0&&t[j]!==T.WALL){prev[j]=j;zone.push(j);}}
-  if(zone.length<8){for(const j of zone)t[j]=T.WALL;continue;}
+  if(zone.length<30){for(const j of zone)t[j]=T.WALL;continue;}
   let front=zone,hits=[];
   while(front.length&&!hits.length){const next=[];
    for(const a of front)for(const d of[1,-1,w,-w]){const j=a+d;if(prev[j]>=0||!inner(j%w,j/w|0))continue;prev[j]=a;next.push(j);if(seen[j])hits.push(j);}
@@ -550,39 +571,67 @@ function openPockets(sx,sy,R){
   if(!hits.length)continue;
   let j=hits[R()*hits.length|0];
   while(prev[j]!==j){const a=prev[j],side=Math.abs(j-a)===1?w:1;
-   for(const k of[j,a,j+side,a+side])if(inner(k%w,k/w|0)&&t[k]===T.WALL)t[k]=T.EMPTY;
+   for(const k of[j,a,j+side,a+side,j-side,a-side])if(inner(k%w,k/w|0)&&t[k]===T.WALL)t[k]=T.EMPTY;
    j=a;}
   seen=reachable(sx,sy);
  }
 }
+// Quita recovecos: tapa todo hueco donde no quepa un cuadro de 3x3 y borra los muros sueltos pequeños.
+function openUp(keep){
+ const w=world.w,h=world.h,t=world.t,ok=new Uint8Array(w*h);
+ const small=()=>{const seen=new Uint8Array(w*h);for(let i=0;i<w*h;i++){if(seen[i]||t[i]!==T.WALL)continue;const z=[i];seen[i]=1;
+  for(let n=0;n<z.length;n++)for(const d of[1,-1,w,-w]){const j=z[n]+d;if(j>=0&&j<w*h&&!seen[j]&&t[j]===T.WALL){seen[j]=1;z.push(j);}}
+  if(z.length<10)for(const j of z)t[j]=T.EMPTY;}};
+ small();
+ for(let y=1;y<h-1;y++)for(let x=1;x<w-1;x++){let c=true;for(let b=-1;b<=1&&c;b++)for(let a=-1;a<=1;a++)if(t[(y+b)*w+x+a]===T.WALL){c=false;break;}
+  if(c)for(let b=-1;b<=1;b++)for(let a=-1;a<=1;a++)ok[(y+b)*w+x+a]=1;}
+ for(let y=10;y<h-9;y++)for(let x=1;x<w-1;x++)if(!ok[y*w+x]&&!keep(x,y))t[y*w+x]=T.WALL;
+ small();
+}
 function genTop(seed){
- const R=mulberry(seed),w=Math.max(30,Math.ceil(W/TS)+4),h=Math.min(120+G.sector*12,220),wf=w/30;
+ const R=mulberry(seed),w=Math.max(49,Math.ceil(W/TS)+4),h=Math.min(120+G.sector*12,220),wf=w/30;
  world=makeWorld(w,h);const t=world.t;
  const S=(x,y,v)=>{if(x>0&&x<w-1&&y>1&&y<h-1)t[y*w+x]=v;},Gt=(x,y)=>t[y*w+x];
  for(let y=0;y<h;y++)for(let x=0;x<w;x++)t[y*w+x]=(x===0||x===w-1||y<2||y===h-1)?T.WALL:T.EMPTY;
  const kc=new Int16Array(h);let cx=w>>1,dr=0;
  for(let y=h-1;y>=0;y--){if(R()<0.12)dr=(R()*3|0)-1;if(y%2===0)cx=clamp(cx+dr,5,w-6);if(cx===5||cx===w-6)dr=-dr;kc[y]=cx;}
- const kw=TH.gen==='rooms'?3:TH.gen==='grid'?1:2,keep=(x,y)=>y<0||y>=h||Math.abs(x-kc[y])<=kw;
+ const kw=TH.gen==='grid'?2:3,keep=(x,y)=>y<0||y>=h||Math.abs(x-kc[y])<=kw;
  if(TH.gen==='organic'){
   let g=new Uint8Array(w*h);for(let y=2;y<h-1;y++)for(let x=1;x<w-1;x++)g[y*w+x]=(!keep(x,y)&&y>9&&y<h-9&&R()<TH.p)?1:0;
   for(let it=0;it<4;it++){const n=new Uint8Array(w*h);for(let y=2;y<h-1;y++)for(let x=1;x<w-1;x++){let c=0;for(let dy=-1;dy<=1;dy++)for(let dx=-1;dx<=1;dx++)if(dx||dy){const xx=x+dx,yy=y+dy;c+=(xx<1||xx>=w-1)?1:g[yy*w+xx];}n[y*w+x]=(keep(x,y)||y<=9||y>=h-9)?0:(c>=5||(c>=4&&g[y*w+x]))?1:0;}g=n;}
   for(let y=2;y<h-1;y++)for(let x=1;x<w-1;x++)if(g[y*w+x])S(x,y,T.WALL);
+  // claros: uno a cada lado, alternando, con el borde irregular
+  let side=R()<0.5?1:-1;
+  for(let y=30;y<h-16;y+=13+R()*4|0){side=-side;const rx=9+R()*3,ry=6+R()*2,px=clamp(kc[y]+side*(5+R()*5)|0,10,w-11),f=R()*6;
+   for(let yy=-9;yy<=9;yy++)for(let xx=-13;xx<=13;xx++){const a=Math.atan2(yy,xx);if(Math.hypot(xx/rx,yy/ry)<1+0.12*Math.sin(a*3+f))S(px+xx,y+yy,T.EMPTY);}}
  }else if(TH.gen==='grid'){
+  // salas grandes con puertas anchas; algunas se unen quitando el tabique entero
   for(let y=10;y<h-9;y++)for(let x=1;x<w-1;x++)S(x,y,T.WALL);
-  const cw=7,chh=6;
+  const cw=16,chh=13;
   for(let gy=10;gy<h-9;gy+=chh)for(let gx=0;gx<w-1;gx+=cw){
-   if(R()<0.88)for(let y=gy+1;y<Math.min(gy+chh,h-9);y++)for(let x=gx+1;x<Math.min(gx+cw,w-1);x++)S(x,y,T.EMPTY);
-   if(R()<0.65)for(let y=gy+2;y<=gy+3;y++)S(gx+cw,y,T.EMPTY);
-   if(R()<0.65)for(let x=gx+3;x<=gx+4;x++)S(x,gy+chh,T.EMPTY);}
+   for(let y=gy+1;y<Math.min(gy+chh,h-9);y++)for(let x=gx+1;x<Math.min(gx+cw,w-1);x++)S(x,y,T.EMPTY);
+   const a=R(),b=R(),da=2+R()*5|0,db=2+R()*7|0;
+   if(a<0.85)for(let y=gy+(a<0.25?1:da);y<=gy+(a<0.25?chh-1:da+4);y++)S(gx+cw,y,T.EMPTY);
+   if(b<0.85)for(let x=gx+(b<0.25?1:db);x<=gx+(b<0.25?cw-1:db+4);x++)S(x,gy+chh,T.EMPTY);}
   for(let y=10;y<h-9;y++)for(let x=1;x<w-1;x++)if(keep(x,y))S(x,y,T.EMPTY);
-  if(TH.wall==='organic')for(let y=10;y<h-9;y++)for(let x=1;x<w-1;x++)if(Gt(x,y)===T.EMPTY&&!keep(x,y)&&R()<0.06)S(x,y,T.WALL);
  }else{
- for(let i=0;i<h/7*wf;i++){const rw=4+R()*7|0,rh=4+R()*6|0,rx=1+R()*(w-rw-2)|0,ry=10+R()*(h-rh-22)|0;
-  for(let y=ry;y<ry+rh;y++)for(let x=rx;x<rx+rw;x++){const edge=y===ry||y===ry+rh-1||x===rx||x===rx+rw-1;if(edge&&!keep(x,y)&&R()>0.15)S(x,y,T.WALL);}}
- for(let i=0;i<h*0.7*wf;i++){const bw=1+R()*3|0,bh=1+R()*2|0,bx=1+R()*(w-bw-2)|0,by=10+R()*(h-22)|0;for(let y=by;y<by+bh;y++)for(let x=bx;x<bx+bw;x++)if(!keep(x,y))S(x,y,T.WALL);}
+  // edificios separados por calles, con dos entradas anchas
+  const B=[];
+  for(let i=0;i<h*3;i++){const rw=12+R()*6|0,rh=9+R()*4|0,rx=1+R()*(w-rw-1)|0,ry=27+R()*(h-rh-40)|0;
+   if(B.some(b=>rx<b[0]+b[2]+4&&rx+rw+4>b[0]&&ry<b[1]+b[3]+4&&ry+rh+4>b[1]))continue;B.push([rx,ry,rw,rh]);
+   const dx=rx+2+R()*(rw-8)|0,dy=ry+1+R()*(rh-6)|0,q=R()<0.5;
+   for(let y=ry;y<ry+rh;y++)for(let x=rx;x<rx+rw;x++){if(y>ry&&y<ry+rh-1&&x>rx&&x<rx+rw-1||keep(x,y))continue;
+    if(q?(y===ry||y===ry+rh-1)&&x>=dx&&x<dx+5:(x===rx||x===rx+rw-1)&&y>=dy&&y<dy+4)continue;S(x,y,T.WALL);}}
  }
+ openUp(keep);
+ // coberturas sueltas, siempre con hueco de sobra alrededor
+ for(let i=0;i<h*wf*0.5;i++){const bw=2+R()*2|0,bh=bw===3?2:2+R()*2|0,bx=6+R()*(w-bw-12)|0,by=27+R()*(h-42)|0;let ok=true;
+  for(let y=by-5;y<by+bh+5&&ok;y++)for(let x=bx-5;x<bx+bw+5;x++)if(Gt(x,y)===T.WALL){ok=false;break;}
+  if(ok)for(let y=by;y<by+bh;y++)for(let x=bx;x<bx+bw;x++)S(x,y,T.WALL);}
  for(let i=0;i<(3+G.sector)*wf;i++){const ax=2+R()*(w-4)|0,ay=14+R()*(h-30)|0,r=1+R()*1.8;for(let y=ay-2;y<=ay+2;y++)for(let x=ax-2;x<=ax+2;x++)if(y>1&&y<h-1&&Math.hypot(x-ax,y-ay)<=r&&Gt(x,y)===T.EMPTY&&!keep(x,y))S(x,y,T.ACID);}
- for(let y=10;y<h-10;y++)for(let x=1;x<w-1;x++)if(Gt(x,y)===T.EMPTY&&R()<(keep(x,y)?0.006:0.03))S(x,y,T.CRATE);
+ // cajas en montones de 2 a 4, casi siempre junto a un muro para no estorbar en medio
+ for(let i=0;i<w*h*0.0075;i++){let x=0,y=0;for(let k=0;k<8;k++){x=2+R()*(w-4)|0;y=10+R()*(h-20)|0;if(Gt(x,y)===T.EMPTY&&(Gt(x-1,y)===T.WALL||Gt(x+1,y)===T.WALL||Gt(x,y-1)===T.WALL||Gt(x,y+1)===T.WALL))break;}
+  for(let k=2+R()*3|0;k>0;k--){if(Gt(x,y)===T.EMPTY&&!keep(x,y))S(x,y,T.CRATE);if(R()<0.5)x=clamp(x+(R()<0.5?1:-1),1,w-2);else y=clamp(y+(R()<0.5?1:-1),10,h-11);}}
  for(let i=0;i<h/18*TH.nests*wf;i++){const ax=2+R()*(w-4)|0,ay=12+R()*(h-30)|0;for(let y=ay-2;y<=ay+2;y++)for(let x=ax-3;x<=ax+3;x++)if(y>1&&y<h-1&&x>0&&x<w-1&&Gt(x,y)===T.EMPTY&&R()<0.6)S(x,y,T.CREEP);}
  for(let y=9;y<=22;y++)for(let x=1;x<w-1;x++)S(x,y,T.EMPTY);
  for(const[px,py]of[[5,12],[w-7,12],[5,18],[w-7,18],[(w>>1)-1,15]])for(let y=py;y<py+2;y++)for(let x=px;x<px+2;x++)S(x,y,T.WALL);
@@ -815,7 +864,7 @@ function offerPerks(){
  while(out.length<3&&ids.length)out.push(ids.splice(Math.random()*ids.length|0,1)[0]);
  G.perkOpts=out;G.perkSel=0;G.perkT=0;return out.length>0;
 }
-function takePerk(i){const id=G.perkOpts[i];P.pk[id]=pk(id)+1;SFX.buy();G.state='shop';G.shopSel=0;G.shopMsg='NUEVA HABILIDAD: '+PERKS[id].n;}
+function takePerk(i){const id=G.perkOpts[i];P.pk[id]=pk(id)+1;SFX.buy();G.state='shop';G.shopSel=0;G.shopMsg='NUEVA HABILIDAD: '+PERKS[id].n;saveRun('shop');}
 const PCW=84,pcx0=i=>192-G.perkOpts.length*45+3+i*90;
 function updatePerk(dt){
  G.perkT+=dt;const n=G.perkOpts.length,mx=vmx(),my=vmy();
@@ -945,9 +994,26 @@ function keyTarget(dir,cone=AIM_CONE){
   if(sc<bs&&los(ox,oy,ex,ey)){bs=sc;best=e;}}
  return best;
 }
-function keyAim(dir,dt,tgt=keyTarget(dir)){
+// Cajas y barriles: solo se apuntan si no hay ningun enemigo en esa direccion, y de cerca.
+const CRATE_R=125;
+function crateOpen(tx,ty){ // se ve si lo primero solido en la linea es la propia caja
+ if(tget(tx,ty)!==T.CRATE)return false;
+ const ox=P.x+P.w/2,oy=P.y+P.h/2,dx=tx*TS+8-ox,dy=ty*TS+8-oy,d=Math.hypot(dx,dy),n=Math.ceil(d/3);
+ if(d>CRATE_R+12||Math.abs(ox+dx-G.camx-W/2)>W/2||Math.abs(oy+dy-G.camy-H/2)>H/2)return false;
+ for(let i=1;i<n;i++){const x=ox+dx*i/n,y=oy+dy*i/n;if(solidAt(x,y))return Math.floor(x/TS)===tx&&Math.floor(y/TS)===ty;}
+ return true;
+}
+function crateTarget(dir,cone){
+ const ox=P.x+P.w/2,oy=P.y+P.h/2,cx=Math.floor(ox/TS),cy=Math.floor(oy/TS),R=Math.ceil(CRATE_R/TS),old=aimTgt&&aimTgt.crate?aimTgt:null;let best=null,bs=1e9;
+ for(let ty=cy-R;ty<=cy+R;ty++)for(let tx=cx-R;tx<=cx+R;tx++){if(tget(tx,ty)!==T.CRATE)continue;
+  const dx=tx*TS+8-ox,dy=ty*TS+8-oy,d=Math.hypot(dx,dy),off=Math.abs(angDiff(Math.atan2(dy,dx),dir));if(d>CRATE_R||off>cone)continue;
+  const same=old&&old.tx===tx&&old.ty===ty,sc=d+off*80-(same?30:0);
+  if(sc<bs&&crateOpen(tx,ty)){bs=sc;best=same?old:{crate:true,tx,ty,x:tx*TS,y:ty*TS,w:TS,h:TS,vx:0,vy:0};}}
+ return best;
+}
+function keyAim(dir,dt,tgt=keyTarget(dir)||crateTarget(dir,AIM_CONE)){
  const ox=P.x+P.w/2,oy=P.y+P.h/2;let want=dir;aimTgt=tgt;
- if(aimTgt){const e=aimTgt,ex=e.x+e.w/2-ox,ey=e.y+e.h/2-oy,t=P.weapon===1||P.weapon===4?0:Math.hypot(ex,ey)/(P.weapon===3?300:430);want=Math.atan2(ey+e.vy*t,ex+e.vx*t);}
+ if(aimTgt){const e=aimTgt,ex=e.x+e.w/2-ox,ey=e.y+e.h/2-oy,t=P.weapon===1?0:Math.hypot(ex,ey)/430;want=Math.atan2(ey+e.vy*t,ex+e.vx*t);}
  const d=angDiff(want,G.kaim),m=AIM_TURN*dt;G.kaim+=clamp(d,-m,m);
 }
 // Disparo sin apuntar: elige al enemigo que haya delante, segun hacia donde camina o mira el marine,
@@ -956,7 +1022,7 @@ const AUTO_CONE=1.05;let autoTgt=null;
 function autoAim(dt){
  const mx=(K('d')?1:0)-(K('a')?1:0)+(pad?pad.mx:0),my=(K('s')?1:0)-(K('w')?1:0)+(pad?pad.my:0);
  const dir=Math.hypot(mx,my)>0.3?Math.atan2(my,mx):G.kaim;
- if(!autoTgt||!canHit(autoTgt))autoTgt=keyTarget(dir,AUTO_CONE);
+ if(!autoTgt||autoTgt.crate||!canHit(autoTgt))autoTgt=keyTarget(dir,AUTO_CONE)||(autoTgt&&autoTgt.crate&&crateOpen(autoTgt.tx,autoTgt.ty)?autoTgt:crateTarget(dir,AUTO_CONE));
  keyAim(dir,dt,autoTgt);
 }
 function aimInput(dt){
@@ -1222,7 +1288,7 @@ function updateGame(dt){
  if(P.alive&&world.exit&&!exitLocked()&&overlapRect(P,world.exit))startTransition();
 }
 function startTransition(){G.state='trans';G.transT=0;G.transSw=false;SFX.trans();setFlame(false);G.bonus=500*G.sector+allies.filter(a=>!a.dead&&a.state==='follow').length*300+(G.obj.type!=='exit'?250*G.sector:0);G.score+=G.bonus;G.cred+=40+20*G.sector;}
-function updateTrans(dt){G.transT+=dt;updateParts(dt);if(!G.transSw&&G.transT>=0.75){G.transSw=true;nextSection();}if(G.transT>=1.7){G.state=offerPerks()?'perk':'shop';G.mouseMoved=false;G.shopSel=0;G.shopMsg='';}}
+function updateTrans(dt){G.transT+=dt;updateParts(dt);if(!G.transSw&&G.transT>=0.75){G.transSw=true;nextSection();}if(G.transT>=1.7){G.state=offerPerks()?'perk':'shop';G.mouseMoved=false;G.shopSel=0;G.shopMsg='';saveRun(G.state);}}
 
 function buildSection(){
  enemies=[];bullets=[];eproj=[];parts=[];pickups=[];nades=[];popups=[];flames=[];flashes=[];flow=null;
@@ -1237,7 +1303,10 @@ function buildSection(){
  G.msgT=3.2;
 }
 function nextSection(){G.section++;G.sector++;P.nades=Math.min(9,P.nades+1);buildSection();if(G.bonus)popup(P.x+P.w/2,P.y-10,'BONUS +'+G.bonus,'#7fe6ff');}
-function startGame(){G.state='play';applyView();if(!pressed['lmb'])aimMode='keys';auInit();loadHi();G.sector=1;G.section=0;G.score=0;G.kills=0;G.bonus=0;G.cred=0;G.runSeed=Math.random()*1e9|0;G.tOrder=[];G.newHi=false;G.combo=0;G.comboT=0;G.comboMax=0;G.hitT=0;newPlayer();P.nades=DF.nades;buildSection();G.state='play';}
+function startGame(d){G.state='play';applyView();if(!pressed['lmb'])aimMode='keys';auInit();loadHi();G.sector=1;G.section=0;G.score=0;G.kills=0;G.bonus=0;G.cred=0;G.runSeed=Math.random()*1e9|0;G.tOrder=[];G.newHi=false;G.combo=0;G.comboT=0;G.comboMax=0;G.hitT=0;newPlayer();P.nades=DF.nades;
+ if(d){for(const k of['sector','section','score','cred','kills','comboMax','runSeed','tOrder'])G[k]=d[k];Object.assign(P,d.P);P.hp=P.max;P.mag=P.magMax;}
+ buildSection();G.state='play';
+ if(d&&d.stage!=='play'){G.mouseMoved=false;G.shopSel=0;G.shopMsg='';G.perkOpts=d.opts;G.perkSel=0;G.perkT=0;G.state=d.stage==='perk'&&d.opts.length?'perk':'shop';}}
 
 // ===================== RENDER =====================
 function drawAcid(X,Y,tx,ty,surf){
@@ -1444,6 +1513,13 @@ function drawTitleBG(){
   ctx.fillStyle='#3a1650';ctx.fillRect(x-w/2|0,y,w,Math.max(2,4*s.s|0));ctx.fillStyle='#8c3fb8';ctx.fillRect(x-w/4|0,y-Math.max(2,4*s.s|0),w/2|0,Math.max(2,4*s.s|0));
   for(let i=0;i<4;i++){ctx.fillStyle=((G.t*6|0)+i)%4===0?'#7dff3a':'#2a7d14';ctx.fillRect((x-w/2+3+i*(w-6)/3)|0,y+1,1,1);}}
  }
+// botones de continuar y de partida nueva (titulo y pantalla de muerte)
+const inNew=()=>{const r=G.newRect,x=vmx(),y=vmy();return!!(G.save&&r&&x>=r[0]&&x<r[0]+r[2]&&y>=r[1]-3&&y<r[1]+r[3]+3);};
+function drawContinue(y){
+ const a=(TOUCH?'':'ENTER: ')+saveText(),b=(TOUCH?'':'R: ')+'PARTIDA NUEVA',wa=a.length*4+9,wb=b.length*4+9,x=Math.round((W-wa-wb-8)/2),on=(G.t*2|0)%2;
+ ctx.fillStyle=on?'#7dff3a':'#3a7a1a';ctx.fillRect(x,y,wa,11);ctx.fillStyle='#061006';ctx.fillRect(x+1,y+1,wa-2,9);text(a,x+5,y+3,'#7dff3a');
+ const xb=x+wa+8;ctx.fillStyle='#555';ctx.fillRect(xb,y,wb,11);ctx.fillStyle='#0a0a0a';ctx.fillRect(xb+1,y+1,wb-2,9);text(b,xb+5,y+3,'#aaa');G.newRect=[xb,y,wb,11];
+}
 function drawTitle(){
  text('XENO',W/2,26,'#7dff3a',7,'center','#0a3a0a');text('MARINE',W/2,66,'#e8f0d0',4,'center','#333');
  text('DEFENSA DE LA TIERRA',W/2,90,'#ffd23a',1,'center');
@@ -1454,7 +1530,8 @@ function drawTitle(){
  DIFFS.forEach((d,i)=>{const x=W/2-84+i*56,sel=i===DFi;ctx.fillStyle=sel?d.c:'#222';ctx.fillRect(x,dy-1,52,11);ctx.fillStyle=sel?'#000':'#111';ctx.fillRect(x+1,dy,50,9);text(d.n,x+26,dy+2,sel?d.c:'#777',1,'center');G.diffRects.push([x,dy-1,52,11]);});
  text(DF.d,W/2,dy+13,DF.c,1,'center');
  G.crtRects=[];text('CRT',W/2-46,dy+23,'#9a9a9a',1,'right');for(let i=0;i<6;i++){const x=W/2-42+i*15,sel=i===CRT;ctx.fillStyle=sel?'#7fe6ff':'#222';ctx.fillRect(x,dy+20,13,11);ctx.fillStyle=sel?'#000':'#111';ctx.fillRect(x+1,dy+21,11,9);text(''+i,x+5,dy+23,sel?'#7fe6ff':'#777');G.crtRects.push([x,dy+20,13,11]);}
- if((G.t*2|0)%2)text(TOUCH?'TOCA PARA DESPLEGAR':'CLIC / ENTER PARA DESPLEGAR',W/2,H-8,'#fff',1,'center');
+ if(G.save)drawContinue(H-12);
+ else if((G.t*2|0)%2)text(TOUCH?'TOCA PARA DESPLEGAR':'CLIC / ENTER PARA DESPLEGAR',W/2,H-8,'#fff',1,'center');
  text('RECORD '+DF.n+' '+G.hi,W/2,12,'#9aaa9a',1,'center');
 }
 function drawDead(){
@@ -1463,7 +1540,8 @@ function drawDead(){
  text('SECTOR '+G.sector+'   BAJAS '+G.kills+'   RACHA '+G.comboMax+'   PUNTOS '+G.score,W/2,42,'#e8f0d0',1,'center');
  if(G.newHi&&(G.t*3|0)%2)text('¡NUEVO RECORD!',W/2,52,'#7dff3a',1,'center');
  drawLB(W/2,64,10,G.lbHi);
- if(G.deadT>1.2&&(G.t*2|0)%2)text(TOUCH?'TOCA PARA VOLVER AL FRENTE':'CLIC: VOLVER AL FRENTE   ESC: MENU',W/2,H-12,'#fff',1,'center');
+ if(G.save){if(G.deadT>1.2){drawContinue(H-22);if(!TOUCH)text('ESC: MENU',W/2,H-7,'#7a8a7a',1,'center');}}
+ else if(G.deadT>1.2&&(G.t*2|0)%2)text(TOUCH?'TOCA PARA VOLVER AL FRENTE':'CLIC: VOLVER AL FRENTE   ESC: MENU',W/2,H-12,'#fff',1,'center');
 }
 const SHOP=[
  {id:'hp',n:'BLINDAJE CORPORAL',d:'+25 DE VIDA MAXIMA',base:60,max:4},
@@ -1478,7 +1556,7 @@ const SHOP=[
 const shopLvl=it=>it.id==='rof'?P.lvl-1:(P.up[it.id]||0);
 const shopCost=it=>it.cons?it.base:it.base*(shopLvl(it)+1);
 function shopBuy(i){
- const it=SHOP[i];if(it.id==='go'){G.state='play';G.msgT=3.2;SFX.sw();return;}
+ const it=SHOP[i];if(it.id==='go'){saveRun('play');G.state='play';G.msgT=3.2;SFX.sw();return;}
  if(!it.cons&&shopLvl(it)>=it.max){G.shopMsg='NIVEL MAXIMO';SFX.deny();return;}
  if(it.id==='nade'&&P.nades>=9||it.id==='med'&&P.hp>=P.max||it.id==='ammo'&&(!P.has[2]||P.ammo[2]>=WPN[2].max)){G.shopMsg='NO LO NECESITAS';SFX.deny();return;}
  const c=shopCost(it);if(G.cred<c){G.shopMsg='CREDITOS INSUFICIENTES';SFX.deny();return;}
@@ -1486,6 +1564,7 @@ function shopBuy(i){
  if(!it.cons&&it.id!=='rof')P.up[it.id]=(P.up[it.id]||0)+1;
  switch(it.id){case'hp':P.max+=25;P.hp+=25;break;case'arm':P.armor+=0.1;break;case'mag':P.magMax+=10;P.mag=P.magMax;break;case'spd':P.spdMul+=0.08;break;case'rof':P.lvl++;break;
   case'nade':P.nades=Math.min(9,P.nades+2);break;case'med':P.hp=P.max;break;case'ammo':P.ammo[2]=Math.min(WPN[2].max,P.ammo[2]+WPN[2].pick);break;}
+ saveRun('shop');
 }
 function updateShop(){
  const mouse={x:vmx(),y:vmy()},W=384;
@@ -1621,14 +1700,14 @@ function update(dt){
    if(pressed['1'])setDiff(0);if(pressed['2'])setDiff(1);if(pressed['3'])setDiff(2);
    let hit=-1;if(pressed['lmb']&&G.diffRects)G.diffRects.forEach((r,i)=>{const mx=vmx(),my=vmy();if(mx>=r[0]&&mx<r[0]+r[2]&&my>=r[1]-3&&my<r[1]+r[3]+3)hit=i;});
    let hc=-1;if(pressed['lmb']&&G.crtRects)G.crtRects.forEach((r,i)=>{const mx=vmx(),my=vmy();if(mx>=r[0]-1&&mx<r[0]+r[2]+1&&my>=r[1]&&my<r[1]+r[3]+1)hc=i;});
-   if(hit>=0){setDiff(hit);SFX.sw();}else if(hc>=0){setCRT(hc);SFX.sw();}else if(pressed['lmb']||pressed['enter']||pressed[' ']||pressed['pada'])startGame();break;}
+   if(hit>=0){setDiff(hit);SFX.sw();}else if(hc>=0){setCRT(hc);SFX.sw();}else if(pressed['r']||pressed['lmb']&&inNew())startGame();else if(pressed['lmb']||pressed['enter']||pressed[' ']||pressed['pada'])continueRun();break;}
   case'play':if(pressed['escape']||pressed['p']){G.state='pause';setFlame(false);break;}updateGame(dt);break;
   case'pause':if((pressed['arrowleft']||pressed['padl'])&&CRT>0)setCRT(CRT-1);if((pressed['arrowright']||pressed['padr'])&&CRT<5)setCRT(CRT+1);if(pressed['escape']||pressed['p']||pressed['lmb'])G.state='play';break;
   case'trans':updateTrans(dt);break;
   case'perk':updatePerk(dt);break;
   case'shop':updateShop();break;
   case'initials':G.deadT+=dt;updateParts(dt);updateInitials();break;
-  case'dead':G.deadT+=dt;updateParts(dt);updateEnemies(dt);if(G.deadT>1.2&&(pressed['lmb']||pressed['enter']||pressed[' ']||pressed['pada']))startGame();else if(G.deadT>1.2&&(pressed['escape']||pressed['p']))G.state='title';break;
+  case'dead':G.deadT+=dt;updateParts(dt);updateEnemies(dt);if(G.deadT>1.2&&(pressed['r']||pressed['lmb']&&inNew()))startGame();else if(G.deadT>1.2&&(pressed['lmb']||pressed['enter']||pressed[' ']||pressed['pada']))continueRun();else if(G.deadT>1.2&&(pressed['escape']||pressed['p']))G.state='title';break;
  }
 }
 function frame(now){
@@ -1638,7 +1717,8 @@ function frame(now){
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
-window.__XM={endRun,confirmIni,get lb(){return G.lb;},get AU(){return AU;},curSong,get allies(){return allies;},get terms(){return terms;},dmg:(e,a)=>damageEnemy(e,a,0,0),spawn:(t,x,y)=>{const e=spawnEnemy(t,x,y,false);if(hitSolid(e.x,e.y,e.w,e.h)){e.dead=true;}return e;},get SHOP(){return SHOP;},shopBuy,G,get P(){return P;},get world(){return world;},get enemies(){return enemies;},startGame,nextSection,update,render};
+loadRun();
+window.__XM={continueRun,loadRun,endRun,confirmIni,get lb(){return G.lb;},get AU(){return AU;},curSong,get allies(){return allies;},get terms(){return terms;},dmg:(e,a)=>damageEnemy(e,a,0,0),spawn:(t,x,y)=>{const e=spawnEnemy(t,x,y,false);if(hitSolid(e.x,e.y,e.w,e.h)){e.dead=true;}return e;},get SHOP(){return SHOP;},shopBuy,G,get P(){return P;},get world(){return world;},get enemies(){return enemies;},startGame,nextSection,update,render};
 })();
 </script>
 </body>

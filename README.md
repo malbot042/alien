@@ -69,6 +69,11 @@ Se elige en la pantalla de título con clic, ←/→, 1/2/3 o la cruceta del man
 | Objetos que sueltan los enemigos | Más | Normal | Menos |
 | Puntos | ×0,75 | ×1 | ×1,5 |
 
+## Partida guardada
+El juego guarda tu avance solo, al empezar cada sector (desde el 2) y en la armería: sector, rango de la ametralladora, armas, habilidades, mejoras, créditos y puntos. Hay una partida guardada por dificultad, en tu navegador.
+- **Enter** (o clic) en el título o tras morir: continuar desde el principio del último sector, con la vida llena.
+- **R:** partida nueva. La guardada no se pierde hasta que llegas al sector 2 de la nueva.
+
 ## Récords
 Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras. Se ven en la pantalla de muerte y, alternándose con los controles, en la de título. Se guardan en tu navegador.
 
@@ -79,6 +84,7 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 | Ratón + clic izquierdo | Apuntar y disparar |
 | J o Enter | Disparar con puntería automática al enemigo que haya delante, según hacia dónde camina o mira el marine; sigue al mismo blanco mientras mantienes la tecla |
 | Flechas | Apuntar y disparar sin ratón: marcan la dirección y la mira se ajusta sola al enemigo visible más cercano en esa zona (dos flechas a la vez, diagonal) |
+| (J, Enter y flechas) | Si no hay enemigos en esa dirección, la mira va a la caja o barril cercano que esté a la vista |
 | Shift | Esquiva (invulnerable un instante; sirve para cruzar suelo peligroso) |
 | Espacio, G, E o clic derecho | Granada: con ratón cae en el puntero; sin ratón busca sola el mejor grupo de enemigos a la vista |
 | 1–3, Q, rueda | Cambiar de arma |
