@@ -66,7 +66,7 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 ## Controles
 | Teclado y ratón | Acción |
 |---|---|
-| WASD | Moverse |
+| WASD | Moverse; si no estás apuntando, el marine gira hacia donde camina |
 | Ratón + clic izquierdo | Apuntar y disparar |
 | Flechas | Apuntar y disparar sin ratón: marcan la dirección y la mira se ajusta sola al enemigo visible más cercano en esa zona (dos flechas a la vez, diagonal) |
 | Shift / Espacio | Esquiva (invulnerable un instante; sirve para cruzar suelo peligroso) |
@@ -76,7 +76,8 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 | P / Esc | Pausa |
 | M | Sonido |
 | N | Mostrar u ocultar el minimapa |
-| Z | Zoom de cámara: acerca un nivel en cada pulsación y, al llegar al tope, aleja (cerca, normal, lejos por defecto, muy lejos) |
+| C | Filtro CRT, de 0 (sin filtro) a 5 (completo). También se elige en la pantalla de título y, con ←/→, en la pausa |
+| Z | Zoom de la partida (no afecta a los menús): acerca un nivel en cada pulsación y, al llegar al tope, aleja (cerca, normal, lejos por defecto, muy lejos) |
 
 **Mando:**
 - Stick izquierdo o cruceta: moverse.

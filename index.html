@@ -24,27 +24,46 @@ let W=ZOOMS[ZI][0],H=ZOOMS[ZI][1];const TS=16;
 const scr=document.getElementById('screen');
 const dctx=scr.getContext('2d');
 const mk=(w,h)=>{const c=document.createElement('canvas');c.width=w;c.height=h;return c;};
-const game=mk(W,H),ctx=game.getContext('2d');
+const game=mk(W,H),gctx=game.getContext('2d');let ctx=gctx;
 const lightC=mk(W,H),lctx=lightC.getContext('2d');
 const bloomC=mk(W/2,H/2),bctx=bloomC.getContext('2d');
 const chR=mk(W,H),chG=mk(W,H),chB=mk(W,H);
 const noiseC=mk(128,128),nctx=noiseC.getContext('2d');
 const statC=mk(W/2|0,H/2|0),sctx=statC.getContext('2d');
 // La vista toma la proporción de la ventana: el zoom fija el mínimo visible y el lado que sobra enseña más mapa.
-function fitView(asp){const[bw,bh]=ZOOMS[ZI];
+// El zoom solo afecta a la partida: la pantalla de titulo usa siempre la vista cercana.
+const viewLevel=()=>G.state==='title'?0:ZI;let curLevel=-1;
+function fitView(asp){curLevel=viewLevel();const[bw,bh]=ZOOMS[curLevel];
  W=Math.max(bw,2*Math.round(bh*asp/2));H=Math.max(bh,2*Math.round(bw/asp/2));
- for(const c of[game,lightC,chR,chG,chB]){c.width=W;c.height=H;}bloomC.width=W/2;bloomC.height=H/2;statC.width=W/2|0;statC.height=H/2|0;ctx.imageSmoothingEnabled=false;}
+ for(const c of[game,lightC,chR,chG,chB]){c.width=W;c.height=H;}bloomC.width=W/2;bloomC.height=H/2;statC.width=W/2|0;statC.height=H/2|0;gctx.imageSmoothingEnabled=false;}
+function applyView(){const ow=W,oh=H;resize();mouse.x*=W/ow;mouse.y*=H/oh;}
 function setZoom(i,quiet){ZI=(i+ZOOMS.length)%ZOOMS.length;
- try{localStorage.setItem('xenomarine_zoom',ZI);}catch(e){}if(typeof resize==='function')resize();
+ try{localStorage.setItem('xenomarine_zoom',ZI);}catch(e){}applyView();
  if(!quiet&&typeof popup==='function'&&P&&world&&G.state!=='title'){G.msg='VISTA';G.sub=ZOOMS[ZI][2];G.sub2='';G.msgT=1.2;}}
 // Z acerca nivel a nivel; al llegar al tope cambia de sentido y aleja.
 let zoomDir=-1;
 function zoomStep(){if(ZI+zoomDir<0||ZI+zoomDir>=ZOOMS.length)zoomDir=-zoomDir;setZoom(ZI+zoomDir);}
 const zf=()=>Math.max(1,W/384*0.9);
-let UIX=0,UIY=0;
-function ui(fn){const sw=W,sh=H;UIX=(sw-384)>>1;UIY=(sh-216)>>1;ctx.save();ctx.translate(UIX,UIY);W=384;H=216;try{fn();}finally{W=sw;H=sh;ctx.restore();UIX=0;UIY=0;}}
-function fullRect(){ctx.fillRect(-UIX,-UIY,game.width,game.height);}
-const vmx=()=>mouse.x-((W-384)>>1),vmy=()=>mouse.y-((H-216)>>1);
+// Menus y marcador van en capas propias, a resolucion de pantalla y sin depender del zoom.
+// minW: ancho minimo que debe caber, en pixeles de interfaz.
+const HUD_L={minW:384,c:mk(1,1)},MENU_L={minW:270,c:mk(1,1)};let layers=[],curL=null;
+function layer(L,fn){
+ const k=Math.min(scr.width/L.minW,scr.height/216),f=Math.floor(k),crisp=f/k>=0.85,K=crisp?f:Math.ceil(k),s=crisp?f:k;
+ L.s=s;L.K=K;L.crisp=crisp;L.vw=scr.width/s;L.vh=scr.height/s;
+ const cw=Math.ceil(L.vw*K),ch=Math.ceil(L.vh*K);if(L.c.width!==cw||L.c.height!==ch){L.c.width=cw;L.c.height=ch;}
+ const gw=W,gh=H,menu=L===MENU_L;L.ox=menu?Math.floor((L.vw-384)/2):0;L.oy=menu?Math.floor((L.vh-216)/2):0;
+ ctx=L.c.getContext('2d');ctx.setTransform(1,0,0,1,0,0);ctx.globalAlpha=1;ctx.clearRect(0,0,cw,ch);ctx.imageSmoothingEnabled=false;ctx.setTransform(K,0,0,K,L.ox*K,L.oy*K);
+ W=menu?384:Math.floor(L.vw);H=menu?216:Math.floor(L.vh);curL=L;
+ try{fn();}finally{W=gw;H=gh;ctx=gctx;curL=null;}
+ layers.push(L);
+}
+const ui=fn=>layer(MENU_L,fn);
+function fullRect(){ctx.fillRect(-curL.ox-1,-curL.oy-1,curL.vw+2,curL.vh+2);}
+// raton en coordenadas de menu
+const vmx=()=>mouse.x/game.width*MENU_L.vw-MENU_L.ox,vmy=()=>mouse.y/game.height*MENU_L.vh-MENU_L.oy;
+// intensidad del filtro CRT: 0 (sin filtro) a 5 (completo)
+let CRT=5;try{const c=parseInt(localStorage.getItem('xenomarine_crt'));if(c>=0&&c<=5)CRT=c;}catch(e){}
+function setCRT(v){CRT=(v+6)%6;try{localStorage.setItem('xenomarine_crt',CRT);}catch(e){}if(G.state==='play'){G.msg='CRT '+CRT;G.sub=CRT?'':'SIN FILTRO';G.sub2='';G.msgT=1.2;}}
 let overlay=null,SC=1;
 let FILTER_OK=false;try{bctx.filter='blur(1px)';FILTER_OK=bctx.filter==='blur(1px)';bctx.filter='none';}catch(e){}
 
@@ -408,7 +427,7 @@ function endRun(){
 }
 function confirmIni(){const n=G.ini.join('');try{localStorage.setItem('xenomarine_name',n);}catch(e){}
  const r={n,s:G.score,sec:G.sector};G.lb.push(r);G.lb.sort((a,b)=>b.s-a.s);G.lb=G.lb.slice(0,10);G.lbHi=G.lb.indexOf(r);saveLB();G.state='dead';G.deadT=0.6;SFX.buy();}
-function iniBoxes(){return[0,1,2].map(i=>({x:W/2-30+i*22,y:96}));}
+function iniBoxes(){return[0,1,2].map(i=>({x:192-30+i*22,y:96}));}
 function updateInitials(){
  const mouse={x:vmx(),y:vmy()},W=384;
  const ch=d=>{const i=INI_CH.indexOf(G.ini[G.iniPos]);G.ini[G.iniPos]=INI_CH[(i+d+INI_CH.length)%INI_CH.length];SFX.sw();};
@@ -712,6 +731,10 @@ function updatePlayer(dt){
  if(aimMode!=='mouse'){const ad=aimMode==='keys'&&aimTgt?Math.hypot(aimTgt.x+aimTgt.w/2-ox,aimTgt.y+aimTgt.h/2-oy):70;mouse.x=clamp(ox-G.camx+Math.cos(G.kaim)*ad,0,W-1);mouse.y=clamp(oy-G.camy+Math.sin(G.kaim)*ad,0,H-1);P.aim=G.kaim;}
  else P.aim=Math.atan2(mouse.y+G.camy-oy,mouse.x+G.camx-ox);
  let mx=(Rt?1:0)-(L?1:0),my=(D?1:0)-(U?1:0);if(pad){mx+=pad.mx;my+=pad.my;}if(TOUCH){mx+=TCH.mx;my+=TCH.my;}const m=Math.max(1,Math.hypot(mx,my));
+ // sin apuntar (teclado, mando o tactil) el cuerpo gira hacia donde camina; tras disparar mantiene la mira un instante
+ if(TOUCH&&aimMode==='mouse'&&(TCH.mx||TCH.my)){aimMode='touch';G.kaim=P.aim;}
+ if(kfire||(pad&&pad.aimMag>0.35))P.aimHold=0.3;else P.aimHold=(P.aimHold||0)-dt;
+ if(aimMode!=='mouse'&&P.aimHold<=0&&Math.hypot(mx,my)>0.2){const t=AIM_TURN*dt;G.kaim+=clamp(angDiff(Math.atan2(my,mx),G.kaim),-t,t);}
  P.dashCd-=dt;
  if((pressed[' ']||pressed['shift'])&&P.dashCd<=0){let ddx=mx,ddy=my;if(!ddx&&!ddy){ddx=Math.cos(P.aim);ddy=Math.sin(P.aim);}const dl=Math.hypot(ddx,ddy)||1;P.dashX=ddx/dl;P.dashY=ddy/dl;P.dashT=0.17;P.dashCd=0.85;P.inv=Math.max(P.inv,0.24);SFX.dash();}
  const onAcid=P.dashT<=0&&tget(Math.floor(ox/TS),Math.floor(oy/TS))===T.ACID;
@@ -1054,7 +1077,7 @@ function buildSection(){
  G.msgT=3.2;
 }
 function nextSection(){G.section++;G.sector++;P.nades=Math.min(9,P.nades+1);buildSection();if(G.bonus)popup(P.x+P.w/2,P.y-10,'BONUS +'+G.bonus,'#7fe6ff');}
-function startGame(){auInit();loadHi();G.sector=1;G.section=0;G.score=0;G.kills=0;G.bonus=0;G.cred=0;G.runSeed=Math.random()*1e9|0;G.tOrder=[];G.newHi=false;newPlayer();P.nades=DF.nades;buildSection();G.state='play';}
+function startGame(){G.state='play';applyView();if(!pressed['lmb'])aimMode='keys';auInit();loadHi();G.sector=1;G.section=0;G.score=0;G.kills=0;G.bonus=0;G.cred=0;G.runSeed=Math.random()*1e9|0;G.tOrder=[];G.newHi=false;newPlayer();P.nades=DF.nades;buildSection();G.state='play';}
 
 // ===================== RENDER =====================
 function drawAcid(X,Y,tx,ty,surf){
@@ -1215,9 +1238,12 @@ function drawHUD(){
  {const ot=objText();if(ot)text(ot[0],W/2,G.boss&&!G.boss.dead?35:19,ot[1],1,'center');}
  ctx.fillStyle='#0a2a30';ctx.fillRect(W/2-50,12,100,3);ctx.fillStyle='#7fe6ff';ctx.fillRect(W/2-50,12,Math.round(100*progress()),3);
  if(G.msgT>0&&G.state==='play'){const c=(G.t*4|0)%2?'#ffd23a':'#fff6c0';text(G.msg,W/2,52,c,3,'center');if(G.sub)text(G.sub,W/2,74,TH.hud,1,'center');if(G.sub2)text(G.sub2,W/2,84,'#e8f0d0',1,'center');}
- const e=world.exit,ex=e.x+e.w/2-G.camx,ey=e.y+e.h/2-G.camy;
- if(G.state==='play'&&(ex<0||ex>W||ey<0||ey>H)){const ax=clamp(ex,16,W-44),ay=clamp(ey,46,H-30),a=Math.atan2(ey-ay,ex-ax);ctx.fillStyle=(G.t*3|0)%2?'#6dff4a':'#2a7d14';ctx.beginPath();ctx.moveTo(ax+Math.cos(a)*7,ay+Math.sin(a)*7);ctx.lineTo(ax+Math.cos(a+2.4)*5,ay+Math.sin(a+2.4)*5);ctx.lineTo(ax+Math.cos(a-2.4)*5,ay+Math.sin(a-2.4)*5);ctx.fill();text('SALIDA',ax,ay+7,'#6dff4a',1,'center');}
  if(TOUCH&&G.state==='play')drawTouch();
+}
+// lo que va pegado a la escena: flecha de salida y mira
+function drawSceneHUD(){
+ const q=W/384,e=world.exit,ex=e.x+e.w/2-G.camx,ey=e.y+e.h/2-G.camy;
+ if(G.state==='play'&&(ex<0||ex>W||ey<0||ey>H)){const ax=clamp(ex,16,W-44*q),ay=clamp(ey,46*q,H-30*q),a=Math.atan2(ey-ay,ex-ax);ctx.fillStyle=(G.t*3|0)%2?'#6dff4a':'#2a7d14';ctx.beginPath();ctx.moveTo(ax+Math.cos(a)*7,ay+Math.sin(a)*7);ctx.lineTo(ax+Math.cos(a+2.4)*5,ay+Math.sin(a+2.4)*5);ctx.lineTo(ax+Math.cos(a-2.4)*5,ay+Math.sin(a-2.4)*5);ctx.fill();text('SALIDA',ax,ay+7,'#6dff4a',1,'center');}
  if(G.state==='play'&&P.alive&&!(TOUCH&&!TCH.fire)){const mx=Math.round(mouse.x),my=Math.round(mouse.y),g=P.mflash>0?4:3;ctx.fillStyle=P.weapon?WPN[P.weapon].c:'#7dff3a';ctx.fillRect(mx-g-3,my,3,1);ctx.fillRect(mx+g+1,my,3,1);ctx.fillRect(mx,my-g-3,1,3);ctx.fillRect(mx,my+g+1,1,3);ctx.fillRect(mx,my,1,1);}
 }
 function staticNoise(){const id=sctx.createImageData(statC.width,statC.height),d=id.data;for(let i=0;i<d.length;i+=4){const v=Math.random()*255|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}sctx.putImageData(id,0,0);}
@@ -1225,6 +1251,8 @@ function drawTrans(){
  const t=G.transT,a=t<0.75?t/0.75:Math.max(0,1-(t-0.75)/0.95);
  for(let i=0;i<8;i++){const y=Math.random()*H|0,h=rint(2,12),o=Math.round(rand(-30,30)*a);ctx.drawImage(game,0,y,W,h,o,y,W,h);}
  staticNoise();ctx.globalAlpha=a*0.85;ctx.imageSmoothingEnabled=false;ctx.drawImage(statC,0,0,W,H);ctx.globalAlpha=a*0.5;ctx.fillStyle='#000';ctx.fillRect(0,0,W,H);ctx.globalAlpha=1;
+}
+function drawTransText(){const t=G.transT;
  if(t>0.3&&t<1.5){text(G.transSw?'SECTOR '+G.sector:'EXTRACCION EN CURSO',W/2,H/2-14,'#7dff3a',2,'center');if(G.transSw)text(TH.name,W/2,H/2+2,TH.hud,1,'center');text('BONUS DE SECTOR +'+G.bonus,W/2,H/2+14,'#ffd23a',1,'center');}
 }
 const STARS=Array.from({length:110},()=>({x:Math.random(),y:Math.random(),z:Math.random()}));
@@ -1243,14 +1271,15 @@ function drawTitleBG(){
 function drawTitle(){
  text('XENO',W/2,26,'#7dff3a',7,'center','#0a3a0a');text('MARINE',W/2,66,'#e8f0d0',4,'center','#333');
  text('DEFENSA DE LA TIERRA',W/2,90,'#ffd23a',1,'center');
- const L=TOUCH?[['IZQUIERDA','MOVERSE'],['DERECHA','APUNTAR Y DISPARAR'],['ESQ','ESQUIVA'],['GRN','GRANADA'],['ARM','CAMBIAR ARMA'],['II / Z','PAUSA / ZOOM']]:[['WASD','MOVERSE'],['RATON + CLIC','APUNTAR Y DISPARAR'],['FLECHAS','APUNTAR Y DISPARAR'],['CLIC DER / G','GRANADA'],['SHIFT / ESPACIO','ESQUIVA'],['1-5 Q RUEDA','CAMBIAR ARMA'],['R','RECARGAR'],['P / M / N','PAUSA / SONIDO / MAPA'],['Z','ZOOM: '+ZOOMS[ZI][2]],['MANDO','COMPATIBLE']];
- if(((G.t/7)|0)%2===0||!G.lb.length)L.forEach((l,i)=>{text(l[0],W/2-6,97+i*6,'#7fe6ff',1,'right');text(l[1],W/2+6,97+i*6,'#c8d0c0',1,'left');});
+ const L=TOUCH?[['IZQUIERDA','MOVERSE'],['DERECHA','APUNTAR Y DISPARAR'],['ESQ','ESQUIVA'],['GRN','GRANADA'],['ARM','CAMBIAR ARMA'],['II / Z','PAUSA / ZOOM']]:[['WASD','MOVERSE'],['RATON + CLIC','APUNTAR Y DISPARAR'],['FLECHAS','APUNTAR Y DISPARAR'],['CLIC DER / G','GRANADA'],['SHIFT / ESPACIO','ESQUIVA'],['1-5 Q RUEDA','CAMBIAR ARMA'],['R','RECARGAR'],['P / M / N','PAUSA / SONIDO / MAPA'],['Z','ZOOM DEL JUEGO: '+ZOOMS[ZI][2]],['C','FILTRO CRT: '+CRT],['MANDO','COMPATIBLE']];
+ if(((G.t/7)|0)%2===0||!G.lb.length)L.forEach((l,i)=>{text(l[0],W/2-6,96+i*6,'#7fe6ff',1,'right');text(l[1],W/2+6,96+i*6,'#c8d0c0',1,'left');});
  else drawLB(W/2,99,6,-1);
  G.diffRects=[];const dy=172;text('DIFICULTAD',W/2,dy-8,'#9a9a9a',1,'center');
  DIFFS.forEach((d,i)=>{const x=W/2-84+i*56,sel=i===DFi;ctx.fillStyle=sel?d.c:'#222';ctx.fillRect(x,dy-1,52,11);ctx.fillStyle=sel?'#000':'#111';ctx.fillRect(x+1,dy,50,9);text(d.n,x+26,dy+2,sel?d.c:'#777',1,'center');G.diffRects.push([x,dy-1,52,11]);});
- text(DF.d,W/2,dy+14,DF.c,1,'center');
- if((G.t*2|0)%2)text(TOUCH?'TOCA PARA DESPLEGAR':'CLIC / ENTER PARA DESPLEGAR',W/2,H-11,'#fff',1,'center');
- text('RECORD '+DF.n+' '+G.hi,W-5,5,'#7a8a7a',1,'right');
+ text(DF.d,W/2,dy+13,DF.c,1,'center');
+ G.crtRects=[];text('CRT',W/2-46,dy+23,'#9a9a9a',1,'right');for(let i=0;i<6;i++){const x=W/2-42+i*15,sel=i===CRT;ctx.fillStyle=sel?'#7fe6ff':'#222';ctx.fillRect(x,dy+20,13,11);ctx.fillStyle=sel?'#000':'#111';ctx.fillRect(x+1,dy+21,11,9);text(''+i,x+5,dy+23,sel?'#7fe6ff':'#777');G.crtRects.push([x,dy+20,13,11]);}
+ if((G.t*2|0)%2)text(TOUCH?'TOCA PARA DESPLEGAR':'CLIC / ENTER PARA DESPLEGAR',W/2,H-8,'#fff',1,'center');
+ text('RECORD '+DF.n+' '+G.hi,W/2,12,'#9aaa9a',1,'center');
 }
 function drawDead(){
  const a=Math.min(1,G.deadT*1.5);ctx.fillStyle=`rgba(0,0,0,${0.75*a})`;fullRect();
@@ -1306,13 +1335,15 @@ function drawShop(){
  if(G.shopMsg)text(G.shopMsg,W/2,y0+SHOP.length*13+14,'#ffd23a',1,'center');
  text('VIDA '+Math.ceil(P.hp)+'/'+P.max+'  GRANADAS '+P.nades+'  ARMADURA '+Math.round(P.armor*100)+'%',W/2,H-10,'#7a8a7a',1,'center');
 }
-function drawPause(){ctx.fillStyle='rgba(0,0,0,0.6)';fullRect();text('PAUSA',W/2,70,'#7fe6ff',4,'center');text(TOUCH?'TOCA PARA CONTINUAR':'P / ESC PARA CONTINUAR',W/2,110,'#fff',1,'center');text('M SONIDO: '+(AU.on?'SI':'NO'),W/2,122,'#c8d0c0',1,'center');text('Z ZOOM: '+ZOOMS[ZI][2],W/2,132,'#c8d0c0',1,'center');}
+function drawPause(){ctx.fillStyle='rgba(0,0,0,0.6)';fullRect();text('PAUSA',W/2,70,'#7fe6ff',4,'center');text(TOUCH?'TOCA PARA CONTINUAR':'P / ESC PARA CONTINUAR',W/2,110,'#fff',1,'center');text('M SONIDO: '+(AU.on?'SI':'NO'),W/2,122,'#c8d0c0',1,'center');text('Z ZOOM DEL JUEGO: '+ZOOMS[ZI][2],W/2,132,'#c8d0c0',1,'center');text('C FILTRO CRT: '+CRT+' DE 5',W/2,142,'#c8d0c0',1,'center');}
 function render(){
+ layers=[];ctx=gctx;
  ctx.setTransform(1,0,0,1,0,0);ctx.globalCompositeOperation='source-over';ctx.globalAlpha=1;ctx.imageSmoothingEnabled=false;
- if(G.state==='title'){drawTitleBG();ui(drawTitle);if(TOUCH&&innerHeight>innerWidth*1.05){ctx.fillStyle='rgba(0,0,0,0.85)';ctx.fillRect(0,0,W,H);text('GIRA EL MOVIL',W/2,H/2-10,'#ffd23a',3,'center');text('SE JUEGA EN HORIZONTAL',W/2,H/2+14,'#c8d0c0',1,'center');}return;}
- drawWorld();drawHUD();
- if(G.state==='trans')drawTrans();if(G.state==='shop')ui(drawShop);if(G.state==='initials')ui(drawInitials);
- if(TOUCH&&innerHeight>innerWidth*1.05){ctx.fillStyle='rgba(0,0,0,0.85)';ctx.fillRect(0,0,W,H);text('GIRA EL MOVIL',W/2,H/2-10,'#ffd23a',3,'center');text('SE JUEGA EN HORIZONTAL',W/2,H/2+14,'#c8d0c0',1,'center');}if(G.state==='pause')ui(drawPause);if(G.state==='dead')ui(drawDead);
+ const st=G.state,rot=TOUCH&&innerHeight>innerWidth*1.05;
+ if(st==='title')drawTitleBG();else{drawWorld();drawSceneHUD();if(st==='trans')drawTrans();}
+ if(rot){ui(()=>{ctx.fillStyle='rgba(0,0,0,0.85)';fullRect();text('GIRA EL MOVIL',W/2,H/2-10,'#ffd23a',3,'center');text('SE JUEGA EN HORIZONTAL',W/2,H/2+14,'#c8d0c0',1,'center');});return;}
+ if(st!=='title')layer(HUD_L,st==='trans'?drawTransText:drawHUD);
+ const m={title:drawTitle,shop:drawShop,initials:drawInitials,pause:drawPause,dead:drawDead}[st];if(m)ui(m);
 }
 
 // ===================== CRT (plano) =====================
@@ -1324,23 +1355,30 @@ function buildOverlay(cw,ch,s){
 }
 function regenNoise(){const id=nctx.createImageData(128,128),d=id.data;for(let i=0;i<d.length;i+=4){const v=Math.random()*255|0;d[i]=d[i+1]=d[i+2]=v;d[i+3]=255;}nctx.putImageData(id,0,0);}
 function post(){
- const cw=scr.width,ch=scr.height;
- [[chR,'#f00'],[chG,'#0f0'],[chB,'#00f']].forEach(([cv,col])=>{const c=cv.getContext('2d');c.globalCompositeOperation='copy';c.drawImage(game,0,0);c.globalCompositeOperation='multiply';c.fillStyle=col;c.fillRect(0,0,W,H);});
+ const cw=scr.width,ch=scr.height,q=CRT/5,o=q&&Math.round(Math.max(1,SC*0.35)*q);
  dctx.globalCompositeOperation='source-over';dctx.globalAlpha=1;dctx.fillStyle='#000';dctx.fillRect(0,0,cw,ch);
- dctx.imageSmoothingEnabled=false;dctx.globalCompositeOperation='lighter';
- const o=Math.max(1,Math.round(SC*0.35));
- dctx.drawImage(chR,o,0,cw,ch);dctx.drawImage(chG,0,0,cw,ch);dctx.drawImage(chB,-o,0,cw,ch);
- bctx.globalCompositeOperation='copy';if(FILTER_OK)bctx.filter='brightness(0.75) contrast(2.2) blur(2px)';bctx.drawImage(game,0,0,W/2,H/2);if(FILTER_OK)bctx.filter='none';
- dctx.imageSmoothingEnabled=true;dctx.globalAlpha=FILTER_OK?0.55:0.12;dctx.drawImage(bloomC,0,0,cw,ch);
+ dctx.imageSmoothingEnabled=false;
+ if(o){
+  [[chR,'#f00'],[chG,'#0f0'],[chB,'#00f']].forEach(([cv,col])=>{const c=cv.getContext('2d');c.globalCompositeOperation='copy';c.drawImage(game,0,0);c.globalCompositeOperation='multiply';c.fillStyle=col;c.fillRect(0,0,W,H);});
+  dctx.globalCompositeOperation='lighter';
+  dctx.drawImage(chR,o,0,cw,ch);dctx.drawImage(chG,0,0,cw,ch);dctx.drawImage(chB,-o,0,cw,ch);
+ }else dctx.drawImage(game,0,0,cw,ch);
+ if(q){
+  bctx.globalCompositeOperation='copy';if(FILTER_OK)bctx.filter='brightness(0.75) contrast(2.2) blur(2px)';bctx.drawImage(game,0,0,W/2,H/2);if(FILTER_OK)bctx.filter='none';
+  dctx.globalCompositeOperation='lighter';dctx.imageSmoothingEnabled=true;dctx.globalAlpha=(FILTER_OK?0.55:0.12)*q;dctx.drawImage(bloomC,0,0,cw,ch);
+ }
+ // menus y marcador: sin separacion de colores ni brillo, para que se lean bien
  dctx.globalAlpha=1;dctx.globalCompositeOperation='source-over';
- dctx.drawImage(overlay,0,0);
+ for(const L of layers){dctx.imageSmoothingEnabled=!L.crisp;dctx.drawImage(L.c,0,0,L.c.width*L.s/L.K,L.c.height*L.s/L.K);}
+ if(!q)return;
+ dctx.globalAlpha=q;dctx.drawImage(overlay,0,0);
  if((G.frame&1)===0)regenNoise();
- dctx.globalAlpha=0.045;dctx.fillStyle=dctx.createPattern(noiseC,'repeat');dctx.fillRect(0,0,cw,ch);
+ dctx.globalAlpha=0.045*q;dctx.fillStyle=dctx.createPattern(noiseC,'repeat');dctx.fillRect(0,0,cw,ch);
  const by=((G.t*0.18)%1.4-0.2)*ch,gr=dctx.createLinearGradient(0,by,0,by+ch*0.18);gr.addColorStop(0,'rgba(255,255,255,0)');gr.addColorStop(0.5,'rgba(255,255,255,0.5)');gr.addColorStop(1,'rgba(255,255,255,0)');
- dctx.globalAlpha=0.05;dctx.fillStyle=gr;dctx.fillRect(0,by,cw,ch*0.18);
- dctx.globalAlpha=Math.random()*0.025;dctx.fillStyle='#fff';dctx.fillRect(0,0,cw,ch);dctx.globalAlpha=1;
+ dctx.globalAlpha=0.05*q;dctx.fillStyle=gr;dctx.fillRect(0,by,cw,ch*0.18);
+ dctx.globalAlpha=Math.random()*0.025*q;dctx.fillStyle='#fff';dctx.fillRect(0,0,cw,ch);dctx.globalAlpha=1;
 }
-const ASP_MIN=1,ASP_MAX=2.4; // fuera de estas proporciones se dejan bandas negras
+const ASP_MIN=0.75,ASP_MAX=2.4; // fuera de estas proporciones se dejan bandas negras
 function resize(){
  const dpr=window.devicePixelRatio||1,iw=Math.max(1,innerWidth),ih=Math.max(1,innerHeight),asp=clamp(iw/ih,ASP_MIN,ASP_MAX);
  const cw=Math.min(iw,ih*asp),ch=Math.min(ih,iw/asp);
@@ -1348,7 +1386,7 @@ function resize(){
  scr.width=Math.max(1,Math.round(cw*dpr));scr.height=Math.max(1,Math.round(ch*dpr));scr.style.width=cw+'px';scr.style.height=ch+'px';
  SC=scr.height/H;buildOverlay(scr.width,scr.height,SC);
 }
-addEventListener('resize',resize);resize();
+addEventListener('resize',applyView);resize();
 
 // ===================== ENTRADA =====================
 const keys={};let pressed={};const mouse={x:W/2,y:H/2,down:false};
@@ -1365,18 +1403,20 @@ addEventListener('blur',()=>{mouse.down=false;for(const k in keys)keys[k]=false;
 // ---------- táctil ----------
 let TOUCH=false;const TCH={mx:0,my:0,fire:false,aim:0,ids:{}};
 const TBTN=[{id:'dash',dx:24,dy:26,r:13,l:'ESQ',c:'#7fe6ff'},{id:'nade',dx:54,dy:48,r:11,l:'GRN',c:'#7dff3a'},{id:'wpn',dx:24,dy:62,r:11,l:'ARM',c:'#ffd23a'},{id:'pause',dx:-1,dy:9,r:8,l:'II',c:'#c8d0c0'},{id:'zoom',dx:-2,dy:9,r:8,l:'Z',c:'#7fe6ff'}];
-function placeBtns(){for(const b of TBTN){b.x=b.dx===-1?W/2-12:b.dx===-2?W/2+12:W-b.dx;b.y=H-b.dy;}}
+// los controles tactiles usan la escala del marcador, no la del zoom
+function placeBtns(){const w=Math.floor(HUD_L.vw),h=Math.floor(HUD_L.vh);for(const b of TBTN){b.x=b.dx===-1?w/2-12:b.dx===-2?w/2+12:w-b.dx;b.y=h-b.dy;}}
+const toHud=(x,y)=>[x/W*HUD_L.vw,y/H*HUD_L.vh];
 function tpos(t){const r=scr.getBoundingClientRect();return[clamp((t.clientX-r.left)/r.width*W,0,W-1),clamp((t.clientY-r.top)/r.height*H,0,H-1)];}
 function recomputeTouch(){TCH.mx=TCH.my=0;TCH.fire=false;for(const id in TCH.ids){const o=TCH.ids[id];if(o.k==='move'||o.k==='aim'){let dx=o.x-o.ox,dy=o.y-o.oy,d=Math.hypot(dx,dy);if(d>28){o.ox=o.x-dx/d*28;o.oy=o.y-dy/d*28;dx=o.x-o.ox;dy=o.y-o.oy;d=28;}
   if(o.k==='move'&&d>3){const m=Math.min(1,d/20);TCH.mx=dx/d*m;TCH.my=dy/d*m;}if(o.k==='aim'&&d>5){TCH.aim=Math.atan2(dy,dx);TCH.fire=true;}}}}
 scr.addEventListener('touchstart',e=>{e.preventDefault();if(!TOUCH){TOUCH=true;try{const de=document.documentElement;(de.requestFullscreen||de.webkitRequestFullscreen||(()=>{})).call(de);}catch(err){}}auInit();
  for(const t of e.changedTouches){const[x,y]=tpos(t);
   if(G.state!=='play'){mouse.x=x;mouse.y=y;G.mouseMoved=true;aimMode='mouse';pressed['lmb']=true;TCH.ids[t.identifier]={k:'ui'};continue;}
-  placeBtns();const b=TBTN.find(b=>Math.hypot(x-b.x,y-b.y)<b.r+5);
+  const[hx,hy]=toHud(x,y);placeBtns();const b=TBTN.find(b=>Math.hypot(hx-b.x,hy-b.y)<b.r+5);
   if(b){TCH.ids[t.identifier]={k:'btn'};b.on=0.15;if(b.id==='dash')pressed[' ']=true;else if(b.id==='nade')pressed['g']=true;else if(b.id==='wpn')cycleWeapon(1);else if(b.id==='zoom')zoomStep();else pressed['p']=true;continue;}
-  TCH.ids[t.identifier]={k:x<W*0.45?'move':'aim',ox:x,oy:y,x,y};}
+  TCH.ids[t.identifier]={k:x<W*0.45?'move':'aim',ox:hx,oy:hy,x:hx,y:hy};}
  recomputeTouch();},{passive:false});
-scr.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){const o=TCH.ids[t.identifier];if(!o)continue;const[x,y]=tpos(t);o.x=x;o.y=y;if(o.k==='ui'){mouse.x=x;mouse.y=y;}}recomputeTouch();},{passive:false});
+scr.addEventListener('touchmove',e=>{e.preventDefault();for(const t of e.changedTouches){const o=TCH.ids[t.identifier];if(!o)continue;const[x,y]=tpos(t);[o.x,o.y]=toHud(x,y);if(o.k==='ui'){mouse.x=x;mouse.y=y;}}recomputeTouch();},{passive:false});
 const tend=e=>{e.preventDefault();for(const t of e.changedTouches)delete TCH.ids[t.identifier];recomputeTouch();};
 scr.addEventListener('touchend',tend,{passive:false});scr.addEventListener('touchcancel',tend,{passive:false});
 function drawTouch(){
@@ -1396,15 +1436,17 @@ function update(dt){
  G.t+=dt;G.frame++;G.shake=Math.max(0,G.shake-dt*22);G.hurtFlash=Math.max(0,G.hurtFlash-dt);
  if(pressed['m']&&G.state!=='initials')toggleMute();
  if(pressed['z']&&G.state!=='initials'&&G.state!=='shop')zoomStep();
+ if(pressed['c']&&G.state!=='initials')setCRT(CRT+1);
  if(AU.mus)AU.mus.gain.value=G.state==='pause'||G.state==='shop'?0.07:G.state==='dead'?0.1:0.2;if(pressed['n']&&G.state!=='initials')G.noMap=!G.noMap;
  switch(G.state){
   case'title':{
    if(pressed['arrowleft']||pressed['a']||pressed['padl'])setDiff(DFi-1);if(pressed['arrowright']||pressed['d']||pressed['padr'])setDiff(DFi+1);
    if(pressed['1'])setDiff(0);if(pressed['2'])setDiff(1);if(pressed['3'])setDiff(2);
    let hit=-1;if(pressed['lmb']&&G.diffRects)G.diffRects.forEach((r,i)=>{const mx=vmx(),my=vmy();if(mx>=r[0]&&mx<r[0]+r[2]&&my>=r[1]-3&&my<r[1]+r[3]+3)hit=i;});
-   if(hit>=0){setDiff(hit);SFX.sw();}else if(pressed['lmb']||pressed['enter']||pressed[' '])startGame();break;}
+   let hc=-1;if(pressed['lmb']&&G.crtRects)G.crtRects.forEach((r,i)=>{const mx=vmx(),my=vmy();if(mx>=r[0]-1&&mx<r[0]+r[2]+1&&my>=r[1]&&my<r[1]+r[3]+1)hc=i;});
+   if(hit>=0){setDiff(hit);SFX.sw();}else if(hc>=0){setCRT(hc);SFX.sw();}else if(pressed['lmb']||pressed['enter']||pressed[' '])startGame();break;}
   case'play':if(pressed['escape']||pressed['p']){G.state='pause';setFlame(false);break;}updateGame(dt);break;
-  case'pause':if(pressed['escape']||pressed['p']||pressed['lmb'])G.state='play';break;
+  case'pause':if((pressed['arrowleft']||pressed['padl'])&&CRT>0)setCRT(CRT-1);if((pressed['arrowright']||pressed['padr'])&&CRT<5)setCRT(CRT+1);if(pressed['escape']||pressed['p']||pressed['lmb'])G.state='play';break;
   case'trans':updateTrans(dt);break;
   case'shop':updateShop();break;
   case'initials':G.deadT+=dt;updateParts(dt);updateInitials();break;
@@ -1414,7 +1456,7 @@ function update(dt){
 function frame(now){
  let dt=Math.min(0.033,(now-last)/1000);last=now;
  if(G.slow>0){G.slow-=dt;dt*=0.35;}
- update(dt);render();post();pressed={};
+ update(dt);if(viewLevel()!==curLevel)applyView();render();post();pressed={};
  requestAnimationFrame(frame);
 }
 requestAnimationFrame(frame);
