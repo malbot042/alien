@@ -32,11 +32,9 @@ El sector 1 solo pide llegar a la extracción. En los demás toca uno de estos o
 ## Armas
 | Tecla | Arma | Cómo se consigue |
 |---|---|---|
-| 1 | Fusil M41 (MK1 a MK3) | Desde el principio; se mejora con chips azules o en la armería |
-| 2 | Lanzallamas | Desde el principio; el combustible se recarga solo o con bidones |
-| 3 | Escopeta | Cajas, enemigos grandes y el mapa |
-| 4 | Plasma rebotador (atraviesa enemigos) | Cajas, enemigos grandes y el mapa |
-| 5 | Lanzacohetes | Cajas, enemigos grandes y el mapa |
+| 1 | Ametralladora (MK1 a MK3) | Desde el principio; se mejora con chips azules o en la armería |
+| 2 | Lanzallamas: quema a varios a la vez | Desde el principio; el combustible se recarga solo o con bidones |
+| 3 | Escopeta: mucho daño de cerca | Cajas, enemigos grandes y el mapa |
 
 Las **granadas** rebotan y destruyen cajas y nidos.
 
@@ -53,8 +51,8 @@ Cada 5 bajas seguidas sube el multiplicador de puntos, hasta ×3, y también gan
 
 ## Armería entre sectores
 Los alienígenas abatidos y los sectores superados dan **créditos**. Al acabar cada sector puedes gastarlos en:
-- **Mejoras permanentes:** vida máxima, armadura, cargador ampliado, velocidad y mejora del fusil.
-- **Consumibles:** granadas, botiquín y munición especial.
+- **Mejoras permanentes:** vida máxima, armadura, cargador ampliado, velocidad y mejora de la ametralladora.
+- **Consumibles:** granadas, botiquín y cartuchos.
 
 ## Enemigos
 Rastreros que intentan rodearte, escupidores que buscan cobertura cuando les apuntas, brutos que embisten, nidos que generan crías, kamikazes que explotan, excavadores que van bajo tierra (selva y montaña), torretas (búnker y nave) y portadores que sueltan crías al morir.
@@ -83,7 +81,7 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
 | Flechas | Apuntar y disparar sin ratón: marcan la dirección y la mira se ajusta sola al enemigo visible más cercano en esa zona (dos flechas a la vez, diagonal) |
 | Shift | Esquiva (invulnerable un instante; sirve para cruzar suelo peligroso) |
 | Espacio, G, E o clic derecho | Granada: con ratón cae en el puntero; sin ratón busca sola el mejor grupo de enemigos a la vista |
-| 1–5, Q, rueda | Cambiar de arma |
+| 1–3, Q, rueda | Cambiar de arma |
 | R | Recargar |
 | P / Esc | Pausa |
 | M | Sonido |
