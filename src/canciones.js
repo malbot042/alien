@@ -1,0 +1,111 @@
+// Una canción por ambiente, en el mismo orden que THEMES. Las notas son semitonos desde 'root'
+// (número MIDI): bass son 16 pasos (-1 es silencio), prog cambia la base en cada compás
+// y chord es el acorde de cada compás.
+export const SONGS = [
+  {
+    bpm: 132,
+    root: 33,
+    bass: [0, 0, 12, 0, 3, 0, 10, -1, 0, 0, 12, 0, 7, 5, 3, 2],
+    prog: [0, -4, -2, -5],
+    chord: [
+      [0, 3, 7],
+      [0, 4, 7],
+      [0, 4, 7],
+      [0, 3, 7],
+    ],
+    wave: 'square',
+    lead: 'triangle',
+    drum: 'rock',
+  },
+  {
+    bpm: 116,
+    root: 28,
+    bass: [0, -1, 0, 7, -1, 0, 5, -1, 0, -1, 0, 7, -1, 10, 7, 5],
+    prog: [0, 0, -2, 3],
+    chord: [
+      [0, 3, 7],
+      [0, 3, 7],
+      [0, 4, 7],
+      [0, 4, 7],
+    ],
+    wave: 'triangle',
+    lead: 'sine',
+    drum: 'tribal',
+  },
+  {
+    bpm: 140,
+    root: 26,
+    bass: [0, 0, 0, 12, 0, 0, 13, 0, 0, 0, 0, 12, 0, 15, 13, 12],
+    prog: [0, 1, 0, -2],
+    chord: [
+      [0, 3, 6],
+      [0, 3, 7],
+      [0, 3, 6],
+      [0, 3, 7],
+    ],
+    wave: 'sawtooth',
+    lead: 'square',
+    drum: 'industrial',
+  },
+  {
+    bpm: 100,
+    root: 25,
+    bass: [0, -1, -1, -1, 1, -1, 0, -1, 0, -1, -1, -1, 3, -1, 1, -1],
+    prog: [0, 1, 0, -2],
+    chord: [
+      [0, 3, 7],
+      [0, 4, 7],
+      [0, 3, 7],
+      [0, 3, 7],
+    ],
+    wave: 'sawtooth',
+    lead: 'triangle',
+    drum: 'heavy',
+  },
+  {
+    bpm: 124,
+    root: 31,
+    bass: [0, -1, 6, -1, 0, -1, 4, -1, 0, -1, 6, -1, 8, -1, 4, 2],
+    prog: [0, 2, 4, 2],
+    chord: [
+      [0, 4, 8],
+      [0, 4, 8],
+      [0, 2, 6],
+      [0, 4, 8],
+    ],
+    wave: 'square',
+    lead: 'sine',
+    drum: 'synth',
+  },
+  {
+    bpm: 110,
+    root: 29,
+    bass: [0, -1, 0, 3, -1, 0, 6, -1, 0, -1, 0, 3, -1, 9, 6, 3],
+    prog: [0, -3, 0, 3],
+    chord: [
+      [0, 3, 6],
+      [0, 3, 6],
+      [0, 3, 9],
+      [0, 3, 6],
+    ],
+    wave: 'triangle',
+    lead: 'sawtooth',
+    drum: 'pulse',
+  },
+];
+
+export const BOSS_SONG = {
+  bpm: 158,
+  root: 33,
+  bass: [0, 0, 12, 0, 0, 0, 13, 0, 0, 0, 12, 0, 15, 13, 12, 10],
+  prog: [0, 1, -2, -1],
+  chord: [
+    [0, 3, 6],
+    [0, 3, 6],
+    [0, 3, 7],
+    [0, 3, 6],
+  ],
+  wave: 'sawtooth',
+  lead: 'square',
+  drum: 'boss',
+};

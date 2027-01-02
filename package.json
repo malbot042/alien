@@ -1,0 +1,23 @@
+{
+  "name": "xeno-marine",
+  "private": true,
+  "type": "module",
+  "description": "Herramientas de desarrollo; para jugar no hace falta instalar nada",
+  "scripts": {
+    "start": "python3 -m http.server 8080 --bind 127.0.0.1",
+    "vendor": "rolldown node_modules/melonjs/build/index.js --format esm --minify --file lib/melonjs.min.js",
+    "lint": "eslint src",
+    "format": "prettier --write src",
+    "check": "prettier --check src && eslint src"
+  },
+  "devDependencies": {
+    "@eslint/js": "^10.0.1",
+    "eslint": "^10.17.0",
+    "globals": "^17.15.1",
+    "prettier": "^3.10.3",
+    "rolldown": "^1.6.0"
+  },
+  "dependencies": {
+    "melonjs": "^20.27.0"
+  }
+}

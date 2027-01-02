@@ -2,7 +2,7 @@
 
 ## ▶ [Jugar ahora: https://malbot042.github.io/alien/](https://malbot042.github.io/alien/)
 
-Shooter retro con vista cenital en un único `index.html`, sin dependencias. Eres un marine que frena una invasión alienígena en un recorrido **infinito** de sectores. En cada uno tienes que cumplir el objetivo, derrotar al jefe que custodia la salida y alcanzar la escotilla de extracción. Entre sector y sector puedes mejorar tu equipo en la armería.
+Shooter retro con vista cenital en JavaScript, hecho con el motor [melonJS](https://melonjs.org). No hay que compilar nada: el motor va incluido en `lib/`. Eres un marine que frena una invasión alienígena en un recorrido **infinito** de sectores. En cada uno tienes que cumplir el objetivo, derrotar al jefe que custodia la salida y alcanzar la escotilla de extracción. Entre sector y sector puedes mejorar tu equipo en la armería.
 
 Se juega con teclado y ratón, con mando o en el móvil con controles táctiles. La pantalla imita un CRT plano: líneas de barrido, rejilla RGB, separación de colores, brillo difuso y ruido, sin curvatura.
 
@@ -125,6 +125,23 @@ Cada dificultad guarda su propio **top 10 arcade** con iniciales de tres letras.
   - rojo: enemigos activos.
 
 ## Jugar en local
-Descarga el repositorio y abre `index.html` en el navegador.
+Descarga el repositorio y sírvelo con cualquier servidor web; por ejemplo, desde su carpeta:
+
+```
+python3 -m http.server 8080
+```
+
+Después abre <http://localhost:8080>. Abrir `index.html` con doble clic no funciona: el navegador no carga módulos de JavaScript desde archivos sueltos.
+
+El juego usa WebGL 2. Si el equipo no lo tiene, funciona igual pero sin el filtro CRT.
+
+## Código
+`src/main.js` arranca melonJS y explica qué hace cada módulo. Para tocar el código (con Node instalado), ejecuta `npm install` una vez:
+
+| Orden | Qué hace |
+|---|---|
+| `npm run format` | Da formato al código |
+| `npm run check` | Revisa formato y errores |
+| `npm run vendor` | Vuelve a generar `lib/melonjs.min.js` tras actualizar melonJS |
 
 > Para que la dirección de GitHub Pages funcione, Pages debe estar activado en **Settings → Pages → Deploy from a branch → rama `main`, carpeta `/ (root)`**.
